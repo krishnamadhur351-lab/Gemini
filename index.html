@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AURA — Soundscape Studio</title>
+  <meta name="description" content="AURA Soundscape Studio — ambient acoustic focus, sleep, meditation, and yoga soundscapes engineered for desktop and mobile." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #060812;
+      --accent-1: #6366f1;
+      --accent-2: #06b6d4;
+      --accent-3: #8b5cf6;
+      --accent-glow: rgba(99, 102, 241, 0.42);
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --panel-bg: rgba(13, 18, 34, 0.72);
+      --card-bg: rgba(20, 27, 48, 0.56);
+      --card-bg-hover: rgba(30, 40, 70, 0.68);
+      --glass-border: rgba(255, 255, 255, 0.10);
+      --glass-highlight: rgba(255, 255, 255, 0.14);
+      --panel-blur: 14px;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Eco GPU Mode: zero backdrop-filter & reduced motion for minimal VRAM/GPU */
+    body.eco-mode {
+      --panel-blur: 0px;
+      --panel-bg: rgba(12, 16, 30, 0.92);
+      --card-bg: rgba(20, 26, 46, 0.84);
+      --card-bg-hover: rgba(28, 36, 62, 0.92);
+    }
+    body.eco-mode .glass-panel {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    body.eco-mode .glass-card,
+    body.eco-mode .btn-bounce,
+    body.eco-mode .mode-indicator {
+      transition-duration: 0.08s;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* VRAM-Friendly Composite Aurora Backdrop (No heavy filter:blur layers) */
+    .aurora-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--accent-1) 28%, transparent) 0%, transparent 72%),
+        radial-gradient(55% 48% at 88% 88%, color-mix(in srgb, var(--accent-2) 24%, transparent) 0%, transparent 72%),
+        radial-gradient(45% 40% at 52% 42%, color-mix(in srgb, var(--accent-3) 14%, transparent) 0%, transparent 70%),
+        var(--bg-base);
+      transition: opacity 0.8s var(--smooth);
+    }
+
+    /* Glass Panels: blur only on top-level containers to avoid nested VRAM stacking */
+    .glass-panel {
+      contain: layout style;
+      background: var(--panel-bg);
+      backdrop-filter: blur(var(--panel-blur)) saturate(140%);
+      -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(140%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 0 var(--glass-highlight),
+        0 16px 36px -18px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.35s var(--smooth), box-shadow 0.35s var(--smooth), background 0.3s var(--smooth);
+    }
+
+    /* Inner Glass Cards: crisp specular tint without expensive nested backdrop-filter */
+    .glass-card {
+      contain: layout style paint;
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+      transition:
+        transform 0.34s var(--spring),
+        background 0.25s var(--smooth),
+        border-color 0.3s var(--smooth),
+        box-shadow 0.3s var(--smooth);
+    }
+
+    .glass-card:hover {
+      background: var(--card-bg-hover);
+      border-color: rgba(255, 255, 255, 0.16);
+      transform: translateY(-2px);
+    }
+
+    .glass-card.is-active {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.09), var(--accent-soft));
+      border-color: var(--accent-1);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
+        0 0 22px -6px var(--accent-glow),
+        0 8px 20px -10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Bouncy Micro-interactions */
+    .btn-bounce {
+      transition:
+        transform 0.34s var(--spring),
+        background 0.24s var(--smooth),
+        box-shadow 0.28s var(--smooth),
+        border-color 0.28s var(--smooth),
+        color 0.2s ease;
+    }
+    .btn-bounce:hover {
+      transform: translateY(-1.5px) scale(1.02);
+    }
+    .btn-bounce:active {
+      transform: scale(0.95);
+    }
+
+    /* Sliding Mode Pill */
+    .mode-switcher {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .mode-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 4);
+      border-radius: 9999px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      box-shadow:
+        0 0 22px -3px var(--accent-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.48s var(--spring), background 0.5s var(--smooth), box-shadow 0.5s var(--smooth);
+      z-index: 0;
+    }
+
+    .mode-btn {
+      position: relative;
+      z-index: 1;
+      transition: color 0.25s ease, transform 0.3s var(--spring);
+    }
+    .mode-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Fade & Slide Keyframes */
+    @keyframes fadeSlideUp {
+      0% {
+        opacity: 0;
+        transform: translateY(12px) scale(0.99);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-fade-slide {
+      animation: fadeSlideUp 0.42s var(--smooth) both;
+    }
+
+    body.eco-mode .animate-fade-slide {
+      animation: none;
+    }
+
+    /* Play Orb */
+    .play-orb {
+      position: relative;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      box-shadow:
+        0 0 32px -2px var(--accent-glow),
+        inset 0 2px 2px rgba(255, 255, 255, 0.38);
+      transition:
+        transform 0.38s var(--spring),
+        box-shadow 0.35s var(--smooth),
+        background 0.6s var(--smooth);
+    }
+    .play-orb:hover {
+      transform: scale(1.06);
+      box-shadow:
+        0 0 44px 1px var(--accent-glow),
+        inset 0 2px 3px rgba(255, 255, 255, 0.48);
+    }
+    .play-orb:active {
+      transform: scale(0.93);
+    }
+    .play-orb.is-playing::after {
+      content: '';
+      position: absolute;
+      inset: -10px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--accent-2);
+      opacity: 0;
+      animation: orbRipple 2.6s var(--smooth) infinite;
+      pointer-events: none;
+    }
+    body.eco-mode .play-orb.is-playing::after {
+      animation: none;
+      opacity: 0.35;
+    }
+    @keyframes orbRipple {
+      0% { transform: scale(0.92); opacity: 0.6; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+
+    /* Custom Glowing Range Slider */
+    input[type="range"].aura-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].aura-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid var(--accent-1);
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: transform 0.22s var(--spring);
+    }
+    input[type="range"].aura-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    input[type="range"].aura-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid var(--accent-1);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    /* Breath Halo */
+    .breath-ring {
+      transition: transform 4s ease-in-out, opacity 1s ease;
+    }
+
+    /* Zen Mode (Desktop distraction-free centerpiece) */
+    body.zen-mode .zen-hide {
+      display: none !important;
+    }
+    body.zen-mode .zen-center {
+      grid-column: 1 / -1 !important;
+      max-width: 560px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Mobile App Bottom Bar */
+    .mobile-dock {
+      padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+    }
+
+    /* Toast & Modal */
+    .toast-pill {
+      transform: translate(-50%, 20px) scale(0.95);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.36s var(--spring), opacity 0.25s ease;
+    }
+    .toast-pill.show {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-sheet {
+      transform: translateY(18px) scale(0.96);
+      opacity: 0;
+      transition: transform 0.36s var(--spring), opacity 0.25s ease;
+    }
+    .modal-backdrop.open .modal-sheet {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    /* Desktop Keyboard Keycap */
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 9999px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-fade-slide, .play-orb.is-playing::after { animation: none !important; }
+    }
+  </style>
+</head>
+<body class="selection:bg-indigo-500/30 selection:text-white pb-24 lg:pb-0">
+  <!-- Lightweight Composite Aurora Backdrop -->
+  <div id="auroraLayer" class="aurora-layer" aria-hidden="true"></div>
+
+  <!-- Full-Width Sticky Desktop Website Header (Adapts to Compact Mobile App Top Bar) -->
+  <header class="sticky top-0 z-30 border-b border-white/10 glass-panel">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="#studio-top" class="flex items-center gap-3 min-w-0 group">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105"
+             style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); box-shadow: 0 0 18px -2px var(--accent-glow);">
+          <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm sm:text-base font-semibold tracking-tight text-white">AURA</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider bg-white/10 text-white/80 border border-white/10">Studio</span>
+          </div>
+          <p id="modeTagline" class="text-[11px] text-slate-300/80 truncate hidden sm:block">Crisp acoustic masking & alpha flow state</p>
+        </div>
+      </a>
+
+      <!-- Desktop Website Navigation Links -->
+      <nav aria-label="Primary Website Navigation" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/[0.04] border border-white/10">
+        <a href="#studio-top" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-white bg-white/10 transition-colors">Studio</a>
+        <a href="#sound-mixer" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white transition-colors">Sound Library</a>
+        <a href="#daily-rituals" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white transition-colors">Rituals &amp; Mixes</a>
+      </nav>
+
+      <!-- Utility Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Eco GPU / RAM Mode Toggle -->
+        <button id="ecoToggleBtn" type="button" title="Toggle Eco GPU Mode (lighter VRAM & battery)"
+                aria-pressed="false"
+                class="btn-bounce glass-card rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-200">
+          <i data-lucide="leaf" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span class="hidden md:inline" id="ecoLabel">Balanced</span>
+        </button>
+
+        <!-- Desktop Zen Focus Mode -->
+        <button id="zenToggleBtn" type="button" title="Zen Focus Mode (Z)"
+                aria-pressed="false"
+                class="hidden lg:inline-flex btn-bounce glass-card rounded-full p-2 text-slate-200 hover:text-white">
+          <i data-lucide="maximize-2" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Breath Pacer Toggle -->
+        <button id="breathToggleBtn" type="button" title="Toggle Guided Breathing"
+                aria-pressed="false"
+                class="btn-bounce glass-card rounded-full p-2 text-slate-200 hover:text-white">
+          <i data-lucide="wind" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Streak Pill -->
+        <button id="openRitualsBtn" type="button"
+                class="btn-bounce glass-card rounded-full px-3 py-1.5 hidden sm:flex items-center gap-1.5 text-xs font-medium text-white/90">
+          <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="streakBadgeText">0 min · 0/4</span>
+        </button>
+
+        <!-- Save Current Mix -->
+        <button id="openSaveModalBtn" type="button" title="Save Current Soundscape"
+                class="btn-bounce rounded-full px-3 sm:px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold text-white"
+                style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); box-shadow: 0 0 18px -4px var(--accent-glow);">
+          <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Save Mix</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Responsive Container (Full Widescreen Website on Desktop, Clean App on Mobile) -->
+  <div id="studio-top" class="relative z-10 max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-7 flex flex-col gap-6">
+
+    <!-- Purpose Hero Bar (Mode Switcher + Live Engine Telemetry on Desktop) -->
+    <section aria-label="Purpose Mode Switcher" class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="hidden lg:block">
+        <h1 class="text-xl font-semibold tracking-tight text-white">Acoustic Workspace</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Choose a mental state to smoothly crossfade curated soundscapes and lighting.</p>
+      </div>
+
+      <div class="mode-switcher w-full lg:w-[460px] mx-auto lg:mx-0" role="tablist" aria-label="Focus Purpose">
+        <div id="modeIndicator" class="mode-indicator"></div>
+        <button type="button" role="tab" data-mode="work" aria-selected="true"
+                class="mode-btn py-2.5 px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-white">
+          <i data-lucide="laptop" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>Work</span>
+        </button>
+        <button type="button" role="tab" data-mode="sleep" aria-selected="false"
+                class="mode-btn py-2.5 px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-300 hover:text-white">
+          <i data-lucide="moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>Sleep</span>
+        </button>
+        <button type="button" role="tab" data-mode="meditate" aria-selected="false"
+                class="mode-btn py-2.5 px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-300 hover:text-white">
+          <i data-lucide="sun-medium" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>Meditate</span>
+        </button>
+        <button type="button" role="tab" data-mode="yoga" aria-selected="false"
+                class="mode-btn py-2.5 px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-300 hover:text-white">
+          <i data-lucide="flower-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>Yoga</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Widescreen Workspace Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Sticky Stage (4 cols on xl, 5 cols on lg): Living Orb, Timer & Master Deck -->
+      <section id="player-stage" class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-22 zen-center glass-panel rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center gap-5 animate-fade-slide">
+        <!-- Scene Header -->
+        <div class="w-full flex items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-200">
+            <span id="liveDot" class="w-2 h-2 rounded-full bg-slate-400 transition-colors"></span>
+            <span id="activeSceneName" class="font-medium">Rainy Library</span>
+          </div>
+          <span id="activeLayersCount" class="text-xs text-slate-400 font-medium">3 layers active</span>
+        </div>
+
+        <!-- Living Visualizer & Central Play Orb -->
+        <div class="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center my-1">
+          <canvas id="visualizerCanvas" class="absolute inset-0 w-full h-full"></canvas>
+
+          <div id="breathHalo"
+               class="breath-ring hidden absolute inset-4 rounded-full border border-white/30 pointer-events-none"
+               style="box-shadow: 0 0 36px var(--accent-glow), inset 0 0 24px var(--accent-soft);"></div>
+
+          <button id="masterPlayBtn" type="button" aria-label="Play or pause soundscape"
+                  class="play-orb relative z-10 w-20 h-20 rounded-full flex items-center justify-center text-white cursor-pointer">
+            <i id="playIcon" data-lucide="play" class="w-8 h-8 fill-white ml-0.5"></i>
+          </button>
+        </div>
+
+        <!-- Guided Breath Bar -->
+        <div id="breathCueBar" class="hidden w-full glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs animate-fade-slide">
+          <span class="text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="wind" class="w-3.5 h-3.5 text-cyan-300"></i>
+            Breath Pacer
+          </span>
+          <span id="breathPhaseLabel" class="font-semibold text-white tracking-wide">Inhale · 4s</span>
+        </div>
+
+        <!-- Session Timer -->
+        <div class="w-full glass-card rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Session Timer</span>
+            <span id="timerDisplay" class="text-2xl font-semibold tracking-tight tabular-nums text-white">25:00</span>
+          </div>
+
+          <div class="grid grid-cols-5 gap-1.5" id="timerPresets">
+            <button type="button" data-mins="10" class="timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10">10m</button>
+            <button type="button" data-mins="25" class="timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/15 text-white border border-white/20">25m</button>
+            <button type="button" data-mins="45" class="timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10">45m</button>
+            <button type="button" data-mins="60" class="timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10">60m</button>
+            <button type="button" data-mins="0" class="timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10">∞</button>
+          </div>
+
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div id="timerProgressBar" class="h-full rounded-full transition-all duration-500"
+                 style="width: 0%; background: linear-gradient(90deg, var(--accent-1), var(--accent-2));"></div>
+          </div>
+        </div>
+
+        <!-- Master Volume -->
+        <div class="w-full flex items-center gap-3">
+          <button id="muteBtn" type="button" aria-label="Mute master volume"
+                  class="btn-bounce glass-card p-2.5 rounded-xl text-slate-200 hover:text-white shrink-0">
+            <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <div class="flex-1 flex flex-col gap-1 text-left">
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Master Volume</span>
+              <span id="masterVolLabel" class="tabular-nums text-slate-200 font-medium">78%</span>
+            </div>
+            <input id="masterVolume" type="range" min="0" max="100" value="78" class="aura-slider" aria-label="Master Volume" />
+          </div>
+          <button id="resetMixBtn" type="button" title="Reset to mode default"
+                  class="btn-bounce glass-card p-2.5 rounded-xl text-slate-300 hover:text-white shrink-0">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Desktop Keyboard Shortcuts Strip -->
+        <div class="hidden lg:flex w-full items-center justify-between pt-2 border-t border-white/10 text-[11px] text-slate-400">
+          <span class="flex items-center gap-1"><span class="kbd-chip">Space</span> Play</span>
+          <span class="flex items-center gap-1"><span class="kbd-chip">1–4</span> Modes</span>
+          <span class="flex items-center gap-1"><span class="kbd-chip">M</span> Mute</span>
+          <span class="flex items-center gap-1"><span class="kbd-chip">Z</span> Zen</span>
+        </div>
+      </section>
+
+      <!-- Right Main Workspace (8 cols on xl, 7 cols on lg): Recipes, Mixer, Rituals & Saved -->
+      <div class="lg:col-span-7 xl:col-span-8 zen-hide flex flex-col gap-6">
+
+        <!-- Curated Recipes -->
+        <section class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Curated Soundscapes</h2>
+              <p class="text-xs text-slate-400">Instant acoustic recipes tuned for <span id="modeNameInline" class="text-slate-200 font-medium">Deep Work</span></p>
+            </div>
+            <button id="shuffleMixBtn" type="button"
+                    class="btn-bounce glass-card rounded-full px-3 py-1.5 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+              <span>Surprise Me</span>
+            </button>
+          </div>
+          <div id="presetsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- Multi-Layer Sound Studio Mixer -->
+        <section id="sound-mixer" class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col gap-4 scroll-mt-20">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Sound Layer Mixer</h2>
+              <p class="text-xs text-slate-400">Inactive layers auto-unload from RAM &amp; audio threads</p>
+            </div>
+
+            <div class="flex items-center gap-1 p-1 rounded-full bg-white/5 border border-white/10" id="categoryFilterBar">
+              <button type="button" data-cat="all" class="cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium bg-white/15 text-white">All</button>
+              <button type="button" data-cat="nature" class="cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white">Nature</button>
+              <button type="button" data-cat="texture" class="cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white">Texture</button>
+              <button type="button" data-cat="harmonic" class="cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white">Harmonic</button>
+            </div>
+          </div>
+
+          <!-- 3-col on xl desktop, 2-col on tablet/lg, 1-col on small mobile -->
+          <div id="soundsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        </section>
+
+        <!-- Daily Rituals & Saved Mixes -->
+        <section id="daily-rituals" class="grid grid-cols-1 xl:grid-cols-12 gap-5 scroll-mt-20">
+          <!-- Daily Ritual Momentum Card -->
+          <div class="xl:col-span-7 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300">
+                  <i data-lucide="flame" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-semibold text-white">Daily Rituals</h2>
+                  <p class="text-xs text-slate-400">Build a calm acoustic habit loop</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <div id="ritualProgressLabel" class="text-xs font-semibold text-white">0 / 4 done</div>
+                <div class="text-[11px] text-slate-400" id="totalMinutesLabel">0 min listened</div>
+              </div>
+            </div>
+            <div id="ritualsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+          </div>
+
+          <!-- Saved Personal Mixes -->
+          <div id="saved-mixes" class="xl:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-white">Your Saved Mixes</h2>
+                <p class="text-xs text-slate-400">One-tap recall anytime</p>
+              </div>
+              <span id="savedCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 font-medium">0</span>
+            </div>
+            <div id="savedMixesList" class="flex flex-col gap-2 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Desktop Website Footer & Lightweight Resource Telemetry -->
+    <footer class="hidden lg:flex items-center justify-between border-t border-white/10 pt-5 pb-4 text-xs text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold text-slate-200">AURA Soundscape Studio</span>
+        <span>·</span>
+        <span>Procedural Web Audio Engine (Zero external audio downloads)</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span id="engineTelemetry" class="tabular-nums">Audio: Suspended · 0 active nodes</span>
+        <span id="gpuTelemetry">GPU: Balanced (Idle-paused canvas)</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Mobile App Bottom Navigation Dock (< lg only) -->
+  <nav aria-label="Mobile App Navigation"
+       class="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-panel border-t border-white/10 mobile-dock px-4 pt-2">
+    <div class="max-w-md mx-auto grid grid-cols-4 gap-1">
+      <a href="#studio-top" class="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-white">
+        <i data-lucide="disc-3" class="w-4 h-4"></i>
+        <span>Player</span>
+      </a>
+      <a href="#sound-mixer" class="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-slate-300 hover:text-white">
+        <i data-lucide="sliders" class="w-4 h-4"></i>
+        <span>Mixer</span>
+      </a>
+      <a href="#daily-rituals" class="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-slate-300 hover:text-white">
+        <i data-lucide="flame" class="w-4 h-4"></i>
+        <span>Rituals</span>
+      </a>
+      <a href="#saved-mixes" class="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-slate-300 hover:text-white">
+        <i data-lucide="bookmark" class="w-4 h-4"></i>
+        <span>Saved</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Save Mix Modal -->
+  <div id="saveModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65">
+    <div class="modal-sheet glass-panel rounded-3xl p-6 w-full max-w-sm flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Save Custom Soundscape</h3>
+        <button id="closeSaveModalBtn" type="button" class="btn-bounce p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-300/80">Give your current blend a memorable name so you can jump right back into it anytime.</p>
+      <input id="mixNameInput" type="text" maxlength="32" placeholder="e.g., Late Night Coding Rain"
+             class="w-full rounded-xl px-3.5 py-2.5 bg-white/5 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-indigo-400" />
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelSaveBtn" type="button" class="btn-bounce px-4 py-2 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10">Cancel</button>
+        <button id="confirmSaveBtn" type="button"
+                class="btn-bounce px-4 py-2 rounded-xl text-xs font-semibold text-white"
+                style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); box-shadow: 0 0 18px -4px var(--accent-glow);">
+          Save Mix
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="toast-pill fixed bottom-20 lg:bottom-6 left-1/2 z-50 glass-panel rounded-full px-4 py-2.5 flex items-center gap-2 text-xs font-medium text-white shadow-2xl">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastText">Saved soundscape</span>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. DOMAIN CONFIGURATION: MODES, SOUNDS & CURATED RECIPES
+    // =========================================================
+    const MODES = {
+      work: {
+        index: 0,
+        name: 'Deep Work',
+        tagline: 'Crisp acoustic masking & alpha flow state',
+        defaultTimer: 25,
+        colors: {
+          a1: '#6366f1',
+          a2: '#06b6d4',
+          a3: '#8b5cf6',
+          glow: 'rgba(99, 102, 241, 0.45)',
+          soft: 'rgba(99, 102, 241, 0.16)'
+        },
+        breath: { inhale: 4, hold: 4, exhale: 4 },
+        presets: [
+          {
+            id: 'rainy-library',
+            name: 'Rainy Library',
+            desc: 'Soft rain, warm cafe hum & brown noise',
+            layers: { rain: 62, brown: 36, cafe: 28 }
+          },
+          {
+            id: 'laser-alpha',
+            name: 'Alpha Flow',
+            desc: '10 Hz alpha drone + crisp pink focus',
+            layers: { alpha: 50, pink: 42, wind: 22 }
+          },
+          {
+            id: 'midnight-code',
+            name: 'Midnight Studio',
+            desc: 'Deep brown cocoon & subtle rain',
+            layers: { brown: 68, rain: 40, campfire: 20 }
+          }
+        ]
+      },
+      sleep: {
+        index: 1,
+        name: 'Sleep',
+        tagline: 'Slow ocean swells & warm delta frequencies',
+        defaultTimer: 45,
+        colors: {
+          a1: '#3b82f6',
+          a2: '#a855f7',
+          a3: '#4338ca',
+          glow: 'rgba(139, 92, 246, 0.45)',
+          soft: 'rgba(139, 92, 246, 0.16)'
+        },
+        breath: { inhale: 4, hold: 7, exhale: 8 },
+        presets: [
+          {
+            id: 'velvet-tide',
+            name: 'Velvet Tide',
+            desc: 'Ocean swells + warm delta sleep pad',
+            layers: { ocean: 65, delta: 48, rain: 25 }
+          },
+          {
+            id: 'cabin-embers',
+            name: 'Cabin Embers',
+            desc: 'Crackling campfire & night crickets',
+            layers: { campfire: 58, crickets: 34, brown: 30 }
+          },
+          {
+            id: 'deep-drift',
+            name: 'Deep Drift',
+            desc: 'Ultra-low brown noise & delta waves',
+            layers: { brown: 72, delta: 55 }
+          }
+        ]
+      },
+      meditate: {
+        index: 2,
+        name: 'Meditate',
+        tagline: 'Resonant singing bowls & calm theta stillness',
+        defaultTimer: 15,
+        colors: {
+          a1: '#10b981',
+          a2: '#14b8a6',
+          a3: '#34d399',
+          glow: 'rgba(16, 185, 129, 0.42)',
+          soft: 'rgba(16, 185, 129, 0.16)'
+        },
+        breath: { inhale: 4, hold: 4, exhale: 6 },
+        presets: [
+          {
+            id: 'zen-garden',
+            name: 'Zen Garden',
+            desc: 'Tibetan bowl, soft wind & gentle rain',
+            layers: { bowl: 54, wind: 42, rain: 30 }
+          },
+          {
+            id: 'theta-stillness',
+            name: 'Theta Stillness',
+            desc: '6 Hz theta harmonic & distant ocean',
+            layers: { theta: 56, ocean: 38 }
+          },
+          {
+            id: 'mountain-mist',
+            name: 'Mountain Mist',
+            desc: 'Forest breeze & resonant bowl',
+            layers: { wind: 58, bowl: 48, crickets: 18 }
+          }
+        ]
+      },
+      yoga: {
+        index: 3,
+        name: 'Yoga',
+        tagline: 'Warm harmonic breath & grounded nature flow',
+        defaultTimer: 30,
+        colors: {
+          a1: '#f59e0b',
+          a2: '#f43f5e',
+          a3: '#fb923c',
+          glow: 'rgba(245, 158, 11, 0.42)',
+          soft: 'rgba(245, 158, 11, 0.16)'
+        },
+        breath: { inhale: 5, hold: 2, exhale: 5 },
+        presets: [
+          {
+            id: 'sun-salutation',
+            name: 'Sun Salutation',
+            desc: 'Warm singing bowl, ocean & forest wind',
+            layers: { bowl: 46, ocean: 44, wind: 36 }
+          },
+          {
+            id: 'candlelit-yin',
+            name: 'Candlelit Yin',
+            desc: 'Crackling fire, theta warmth & rain',
+            layers: { campfire: 48, theta: 40, rain: 28 }
+          },
+          {
+            id: 'breath-flow',
+            name: 'Prana Flow',
+            desc: 'Gentle breeze & resonant harmonic pad',
+            layers: { wind: 52, bowl: 52, alpha: 24 }
+          }
+        ]
+      }
+    };
+
+    const SOUNDS = [
+      { id: 'rain',     name: 'Soft Rain',      cat: 'nature',   icon: 'cloud-rain',     desc: 'Gentle window rainfall' },
+      { id: 'ocean',    name: 'Ocean Waves',    cat: 'nature',   icon: 'waves',          desc: 'Slow rhythmic surf' },
+      { id: 'wind',     name: 'Forest Wind',    cat: 'nature',   icon: 'wind',           desc: 'Breeze through pines' },
+      { id: 'crickets', name: 'Night Crickets', cat: 'nature',   icon: 'bug',            desc: 'Warm evening chorus' },
+      { id: 'brown',    name: 'Brown Noise',    cat: 'texture',  icon: 'audio-waveform', desc: 'Deep warm focus blanket' },
+      { id: 'pink',     name: 'Pink Noise',     cat: 'texture',  icon: 'sliders',        desc: 'Balanced acoustic mask' },
+      { id: 'campfire', name: 'Warm Campfire',  cat: 'texture',  icon: 'flame',          desc: 'Cozy hearth crackle' },
+      { id: 'cafe',     name: 'Cafe Murmur',    cat: 'texture',  icon: 'coffee',         desc: 'Soft ambient room hum' },
+      { id: 'bowl',     name: 'Tibetan Bowl',   cat: 'harmonic', icon: 'disc-3',         desc: '432 Hz resonant shimmer' },
+      { id: 'alpha',    name: 'Alpha 10 Hz',    cat: 'harmonic', icon: 'zap',            desc: 'Binaural focus flow' },
+      { id: 'theta',    name: 'Theta 6 Hz',     cat: 'harmonic', icon: 'orbit',          desc: 'Deep meditative drift' },
+      { id: 'delta',    name: 'Delta 2 Hz',     cat: 'harmonic', icon: 'moon-star',      desc: 'Restorative sleep pad' }
+    ];
+
+    const DEFAULT_RITUALS = [
+      { id: 'r-work',     mode: 'work',     label: 'Deep Work Sprint', icon: 'laptop' },
+      { id: 'r-yoga',     mode: 'yoga',     label: 'Mindful Stretch',  icon: 'flower-2' },
+      { id: 'r-meditate', mode: 'meditate', label: '5-Min Stillness',  icon: 'sun-medium' },
+      { id: 'r-sleep',    mode: 'sleep',    label: 'Evening Unwind',   icon: 'moon' }
+    ];
+
+    // =========================================================
+    // 2. RAM-LEAN, SELF-CLEANING WEB AUDIO ENGINE
+    //    - Shared compact 2.5s noise buffer pool
+    //    - Auto-teardown of silent layers (0 zombie nodes)
+    //    - Auto-suspends AudioContext on pause (0% idle CPU)
+    // =========================================================
+    class SoundscapeEngine {
+      constructor(onTelemetryChange) {
+        this.ctx = null;
+        this.masterGain = null;
+        this.analyser = null;
+        this.freqData = null;
+        this.bufferPool = {};
+        this.nodes = {};
+        this.cleanupTimers = {};
+        this.suspendTimer = null;
+        this.isPlaying = false;
+        this.masterVol = 0.78;
+        this.muted = false;
+        this.onTelemetryChange = onTelemetryChange || (() => {});
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.0001;
+
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 64; // Lean FFT size for low CPU/RAM
+        this.analyser.smoothingTimeConstant = 0.82;
+        this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+        this.masterGain.connect(this.analyser);
+        this.analyser.connect(this.ctx.destination);
+      }
+
+      getSharedNoiseBuffer(type) {
+        if (this.bufferPool[type]) return this.bufferPool[type];
+        const sr = this.ctx.sampleRate;
+        const seconds = 2.5;
+        const len = Math.floor(sr * seconds);
+        const buffer = this.ctx.createBuffer(1, len, sr); // Mono shared buffer = 50% less RAM
+        const data = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        let lastOut = 0;
+
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'pink') {
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
+            b6 = white * 0.115926;
+          } else if (type === 'brown') {
+            lastOut = (lastOut + 0.02 * white) / 1.02;
+            data[i] = lastOut * 2.8;
+          } else if (type === 'crackle') {
+            const burst = Math.random() < 0.0022 ? (Math.random() * 2 - 1) * 0.95 : 0;
+            lastOut = (lastOut + 0.025 * white) / 1.025;
+            data[i] = lastOut * 1.4 + burst;
+          }
+        }
+        this.bufferPool[type] = buffer;
+        return buffer;
+      }
+
+      buildLayer(id) {
+        if (this.cleanupTimers[id]) {
+          clearTimeout(this.cleanupTimers[id]);
+          delete this.cleanupTimers[id];
+        }
+        if (this.nodes[id]) return this.nodes[id];
+
+        const ctx = this.ctx;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0001;
+        gain.connect(this.masterGain);
+        const stoppables = [];
+
+        const makeNoiseSrc = (type) => {
+          const src = ctx.createBufferSource();
+          src.buffer = this.getSharedNoiseBuffer(type);
+          src.loop = true;
+          src.start();
+          stoppables.push(src);
+          return src;
+        };
+
+        if (id === 'rain') {
+          const src = makeNoiseSrc('pink');
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass'; hp.frequency.value = 480;
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 3400;
+          src.connect(hp).connect(lp).connect(gain);
+        } else if (id === 'ocean') {
+          const src = makeNoiseSrc('brown');
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 520;
+          const swellGain = ctx.createGain();
+          swellGain.gain.value = 0.65;
+          const lfo = ctx.createOscillator();
+          lfo.frequency.value = 0.11;
+          const lfoAmp = ctx.createGain(); lfoAmp.gain.value = 0.35;
+          lfo.connect(lfoAmp).connect(swellGain.gain);
+          const lfoFilter = ctx.createGain(); lfoFilter.gain.value = 260;
+          lfo.connect(lfoFilter).connect(lp.frequency);
+          lfo.start();
+          stoppables.push(lfo);
+          src.connect(lp).connect(swellGain).connect(gain);
+        } else if (id === 'wind') {
+          const src = makeNoiseSrc('pink');
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 2.6;
+          const lfo = ctx.createOscillator();
+          lfo.frequency.value = 0.17;
+          const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 280;
+          lfo.connect(lfoDepth).connect(bp.frequency);
+          lfo.start();
+          stoppables.push(lfo);
+          src.connect(bp).connect(gain);
+        } else if (id === 'crickets') {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine'; osc.frequency.value = 4250;
+          const mod = ctx.createOscillator();
+          mod.frequency.value = 2.2;
+          const modGain = ctx.createGain(); modGain.gain.value = 0.04;
+          const amp = ctx.createGain(); amp.gain.value = 0.045;
+          mod.connect(modGain).connect(amp.gain);
+          osc.connect(amp).connect(gain);
+          osc.start(); mod.start();
+          stoppables.push(osc, mod);
+        } else if (id === 'brown') {
+          const src = makeNoiseSrc('brown');
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 340;
+          src.connect(lp).connect(gain);
+        } else if (id === 'pink') {
+          const src = makeNoiseSrc('pink');
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 1800;
+          src.connect(lp).connect(gain);
+        } else if (id === 'campfire') {
+          const src = makeNoiseSrc('crackle');
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 1600;
+          const warmth = ctx.createBiquadFilter();
+          warmth.type = 'lowshelf'; warmth.frequency.value = 260; warmth.gain.value = 5;
+          src.connect(lp).connect(warmth).connect(gain);
+        } else if (id === 'cafe') {
+          const src = makeNoiseSrc('pink');
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 1.1;
+          src.connect(bp).connect(gain);
+        } else if (id === 'bowl') {
+          const freqs = [216, 432, 648.8];
+          const weights = [0.16, 0.11, 0.045];
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine'; osc.frequency.value = f;
+            const g = ctx.createGain(); g.gain.value = weights[idx];
+            const lfo = ctx.createOscillator();
+            lfo.frequency.value = 0.18 + idx * 0.07;
+            const lfoG = ctx.createGain(); lfoG.gain.value = weights[idx] * 0.35;
+            lfo.connect(lfoG).connect(g.gain);
+            osc.connect(g).connect(gain);
+            osc.start(); lfo.start();
+            stoppables.push(osc, lfo);
+          });
+        } else if (id === 'alpha' || id === 'theta' || id === 'delta') {
+          const base = id === 'alpha' ? 200 : id === 'theta' ? 174 : 118;
+          const diff = id === 'alpha' ? 10 : id === 'theta' ? 6 : 2;
+          const merger = ctx.createChannelMerger(2);
+          const leftOsc = ctx.createOscillator();
+          const rightOsc = ctx.createOscillator();
+          leftOsc.type = 'sine'; rightOsc.type = 'sine';
+          leftOsc.frequency.value = base; rightOsc.frequency.value = base + diff;
+          const padGain = ctx.createGain(); padGain.gain.value = 0.14;
+          leftOsc.connect(merger, 0, 0);
+          rightOsc.connect(merger, 0, 1);
+          merger.connect(padGain).connect(gain);
+          leftOsc.start(); rightOsc.start();
+          stoppables.push(leftOsc, rightOsc);
+        }
+
+        this.nodes[id] = { gain, stoppables };
+        this.onTelemetryChange();
+        return this.nodes[id];
+      }
+
+      teardownLayer(id) {
+        const entry = this.nodes[id];
+        if (!entry) return;
+        entry.stoppables.forEach((n) => {
+          try { n.stop(); } catch (e) {}
+          try { n.disconnect(); } catch (e) {}
+        });
+        try { entry.gain.disconnect(); } catch (e) {}
+        delete this.nodes[id];
+        this.onTelemetryChange();
+      }
+
+      setLayerVolume(id, pct) {
+        if (!this.ctx) return;
+        if (pct <= 0) {
+          const existing = this.nodes[id];
+          if (!existing) return;
+          existing.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+          if (this.cleanupTimers[id]) clearTimeout(this.cleanupTimers[id]);
+          this.cleanupTimers[id] = setTimeout(() => {
+            delete this.cleanupTimers[id];
+            this.teardownLayer(id);
+          }, 260);
+          return;
+        }
+        const node = this.buildLayer(id);
+        const target = Math.max(0.0001, (pct / 100) * 0.85);
+        node.gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+      }
+
+      syncAllLayers(layerState) {
+        if (!this.ctx) return;
+        SOUNDS.forEach((s) => {
+          const v = layerState[s.id] || 0;
+          if (v > 0 || this.nodes[s.id]) {
+            this.setLayerVolume(s.id, v);
+          }
+        });
+      }
+
+      setMasterVolume(pct) {
+        this.masterVol = pct / 100;
+        if (!this.ctx || !this.isPlaying) return;
+        const target = this.muted ? 0.0001 : Math.max(0.0001, this.masterVol);
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.1);
+      }
+
+      setMuted(muted) {
+        this.muted = muted;
+        this.setMasterVolume(this.masterVol * 100);
+      }
+
+      async start(layerState) {
+        if (this.suspendTimer) {
+          clearTimeout(this.suspendTimer);
+          this.suspendTimer = null;
+        }
+        this.init();
+        if (this.ctx.state === 'suspended') {
+          await this.ctx.resume();
+        }
+        this.isPlaying = true;
+        this.syncAllLayers(layerState);
+        const target = this.muted ? 0.0001 : Math.max(0.0001, this.masterVol);
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.2);
+        this.onTelemetryChange();
+      }
+
+      pause() {
+        this.isPlaying = false;
+        if (!this.ctx) return;
+        this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+        if (this.suspendTimer) clearTimeout(this.suspendTimer);
+        this.suspendTimer = setTimeout(() => {
+          if (!this.isPlaying && this.ctx && this.ctx.state === 'running') {
+            this.ctx.suspend().then(() => this.onTelemetryChange()).catch(() => {});
+          }
+        }, 320);
+        this.onTelemetryChange();
+      }
+
+      getEnergy() {
+        if (!this.analyser || !this.isPlaying || this.muted) return 0;
+        this.analyser.getByteFrequencyData(this.freqData);
+        let sum = 0;
+        for (let i = 0; i < this.freqData.length; i++) sum += this.freqData[i];
+        return sum / (this.freqData.length * 255);
+      }
+
+      getActiveNodeCount() {
+        return Object.keys(this.nodes).length;
+      }
+    }
+
+    // =========================================================
+    // 3. STATE & SAFE PERSISTENCE
+    // =========================================================
+    const STORAGE_KEY = 'aura_soundscape_studio_v2';
+
+    function loadSaved() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('aura_soundscape_studio_v1');
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          savedMixes: state.savedMixes,
+          completedRituals: state.completedRituals,
+          listenedSeconds: state.listenedSeconds,
+          ecoMode: state.ecoMode
+        }));
+      } catch (e) {}
+    }
+
+    const stored = loadSaved() || {};
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const state = {
+      mode: 'work',
+      activePresetId: 'rainy-library',
+      activeSceneName: 'Rainy Library',
+      categoryFilter: 'all',
+      layers: { ...MODES.work.presets[0].layers },
+      isPlaying: false,
+      masterVolume: 78,
+      muted: false,
+      timerMinutes: 25,
+      timerSecondsLeft: 25 * 60,
+      breathEnabled: false,
+      ecoMode: typeof stored.ecoMode === 'boolean' ? stored.ecoMode : prefersReduced,
+      zenMode: false,
+      savedMixes: Array.isArray(stored.savedMixes) ? stored.savedMixes : [],
+      completedRituals: Array.isArray(stored.completedRituals) ? stored.completedRituals : [],
+      listenedSeconds: typeof stored.listenedSeconds === 'number' ? stored.listenedSeconds : 0
+    };
+
+    let timerInterval = null;
+    let breathInterval = null;
+    let toastTimeout = null;
+    let visualizerCtrl = null;
+
+    // =========================================================
+    // 4. DOM REFERENCES
+    // =========================================================
+    const el = {
+      modeIndicator: document.getElementById('modeIndicator'),
+      modeTagline: document.getElementById('modeTagline'),
+      modeNameInline: document.getElementById('modeNameInline'),
+      activeSceneName: document.getElementById('activeSceneName'),
+      activeLayersCount: document.getElementById('activeLayersCount'),
+      liveDot: document.getElementById('liveDot'),
+      masterPlayBtn: document.getElementById('masterPlayBtn'),
+      playIcon: document.getElementById('playIcon'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      timerProgressBar: document.getElementById('timerProgressBar'),
+      masterVolume: document.getElementById('masterVolume'),
+      masterVolLabel: document.getElementById('masterVolLabel'),
+      muteBtn: document.getElementById('muteBtn'),
+      muteIcon: document.getElementById('muteIcon'),
+      resetMixBtn: document.getElementById('resetMixBtn'),
+      shuffleMixBtn: document.getElementById('shuffleMixBtn'),
+      presetsGrid: document.getElementById('presetsGrid'),
+      soundsGrid: document.getElementById('soundsGrid'),
+      ritualsGrid: document.getElementById('ritualsGrid'),
+      ritualProgressLabel: document.getElementById('ritualProgressLabel'),
+      totalMinutesLabel: document.getElementById('totalMinutesLabel'),
+      streakBadgeText: document.getElementById('streakBadgeText'),
+      savedMixesList: document.getElementById('savedMixesList'),
+      savedCountBadge: document.getElementById('savedCountBadge'),
+      breathToggleBtn: document.getElementById('breathToggleBtn'),
+      breathHalo: document.getElementById('breathHalo'),
+      breathCueBar: document.getElementById('breathCueBar'),
+      breathPhaseLabel: document.getElementById('breathPhaseLabel'),
+      ecoToggleBtn: document.getElementById('ecoToggleBtn'),
+      ecoLabel: document.getElementById('ecoLabel'),
+      zenToggleBtn: document.getElementById('zenToggleBtn'),
+      engineTelemetry: document.getElementById('engineTelemetry'),
+      gpuTelemetry: document.getElementById('gpuTelemetry'),
+      saveModal: document.getElementById('saveModal'),
+      openSaveModalBtn: document.getElementById('openSaveModalBtn'),
+      closeSaveModalBtn: document.getElementById('closeSaveModalBtn'),
+      cancelSaveBtn: document.getElementById('cancelSaveBtn'),
+      confirmSaveBtn: document.getElementById('confirmSaveBtn'),
+      mixNameInput: document.getElementById('mixNameInput'),
+      openRitualsBtn: document.getElementById('openRitualsBtn'),
+      toast: document.getElementById('toast'),
+      toastText: document.getElementById('toastText'),
+      canvas: document.getElementById('visualizerCanvas')
+    };
+
+    function updateTelemetry() {
+      if (!el.engineTelemetry || !el.gpuTelemetry) return;
+      const audioState = !engine.ctx ? 'Standby' : engine.ctx.state === 'running' ? 'Running' : 'Suspended';
+      const nodes = engine.getActiveNodeCount();
+      el.engineTelemetry.textContent = `Audio: ${audioState} · ${nodes} active ${nodes === 1 ? 'node' : 'nodes'}`;
+      el.gpuTelemetry.textContent = state.ecoMode
+        ? 'GPU: Eco (Zero blur · 20fps cap)'
+        : 'GPU: Balanced (Idle-paused canvas)';
+    }
+
+    const engine = new SoundscapeEngine(updateTelemetry);
+
+    // =========================================================
+    // 5. UI FEEDBACK & THEME ENGINE
+    // =========================================================
+    function showToast(msg) {
+      el.toastText.textContent = msg;
+      el.toast.classList.add('show');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.toast.classList.remove('show'), 2200);
+    }
+
+    function applyEcoMode() {
+      document.body.classList.toggle('eco-mode', state.ecoMode);
+      el.ecoToggleBtn.setAttribute('aria-pressed', String(state.ecoMode));
+      el.ecoToggleBtn.classList.toggle('is-active', state.ecoMode);
+      if (el.ecoLabel) el.ecoLabel.textContent = state.ecoMode ? 'Eco GPU' : 'Balanced';
+      updateTelemetry();
+      if (visualizerCtrl) visualizerCtrl.drawOnce();
+    }
+
+    function applyModeTheme(modeKey) {
+      const m = MODES[modeKey];
+      const root = document.documentElement.style;
+      root.setProperty('--accent-1', m.colors.a1);
+      root.setProperty('--accent-2', m.colors.a2);
+      root.setProperty('--accent-3', m.colors.a3);
+      root.setProperty('--accent-glow', m.colors.glow);
+      root.setProperty('--accent-soft', m.colors.soft);
+
+      el.modeIndicator.style.transform = `translateX(${m.index * 100}%)`;
+      el.modeTagline.textContent = m.tagline;
+      el.modeNameInline.textContent = m.name;
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.mode === modeKey;
+        btn.setAttribute('aria-selected', String(isCurrent));
+        btn.classList.toggle('text-white', isCurrent);
+        btn.classList.toggle('text-slate-300', !isCurrent);
+      });
+      if (visualizerCtrl) visualizerCtrl.drawOnce();
+    }
+
+    function updateActiveSummary() {
+      const activeCount = Object.values(state.layers).filter((v) => v > 0).length;
+      el.activeLayersCount.textContent = `${activeCount} ${activeCount === 1 ? 'layer' : 'layers'} active`;
+      el.activeSceneName.textContent = state.activeSceneName;
+
+      el.masterPlayBtn.classList.toggle('is-playing', state.isPlaying);
+      el.liveDot.className = state.isPlaying
+        ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] transition-all'
+        : 'w-2 h-2 rounded-full bg-slate-400 transition-all';
+
+      el.playIcon.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
+      el.playIcon.classList.toggle('ml-0.5', !state.isPlaying);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================
+    // 6. RENDERERS
+    // =========================================================
+    function renderPresets() {
+      const presets = MODES[state.mode].presets;
+      el.presetsGrid.innerHTML = presets.map((p, idx) => {
+        const active = state.activePresetId === p.id;
+        return `
+          <button type="button" data-preset="${p.id}"
+                  style="animation-delay: ${idx * 45}ms"
+                  class="preset-card glass-card ${active ? 'is-active' : ''} animate-fade-slide rounded-2xl p-3.5 text-left flex flex-col gap-1 cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-semibold text-white truncate">${p.name}</span>
+              ${active ? '<span class="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff] shrink-0"></span>' : ''}
+            </div>
+            <span class="text-[11px] text-slate-300/80 leading-snug">${p.desc}</span>
+          </button>
+        `;
+      }).join('');
+
+      el.presetsGrid.querySelectorAll('.preset-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = MODES[state.mode].presets.find((x) => x.id === btn.dataset.preset);
+          if (!preset) return;
+          state.activePresetId = preset.id;
+          state.activeSceneName = preset.name;
+          state.layers = { ...preset.layers };
+          engine.syncAllLayers(state.layers);
+          if (!state.isPlaying) togglePlay(true);
+          renderPresets();
+          renderSounds();
+          updateActiveSummary();
+          showToast(`Loaded "${preset.name}"`);
+        });
+      });
+    }
+
+    function renderSounds() {
+      const list = state.categoryFilter === 'all'
+        ? SOUNDS
+        : SOUNDS.filter((s) => s.cat === state.categoryFilter);
+
+      el.soundsGrid.innerHTML = list.map((s, idx) => {
+        const vol = state.layers[s.id] || 0;
+        const active = vol > 0;
+        return `
+          <div data-sound-card="${s.id}"
+               style="animation-delay: ${Math.min(idx * 25, 160)}ms"
+               class="glass-card ${active ? 'is-active' : ''} animate-fade-slide rounded-2xl p-3.5 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-toggle-sound="${s.id}"
+                      class="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all ${active ? 'text-white' : 'bg-white/5 text-slate-300'}"
+                     style="${active ? 'background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); box-shadow: 0 0 14px -2px var(--accent-glow);' : ''}">
+                  <i data-lucide="${s.icon}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-semibold text-white truncate">${s.name}</div>
+                  <div class="text-[11px] text-slate-400 truncate">${s.desc}</div>
+                </div>
+              </button>
+              <span data-vol-readout="${s.id}" class="text-xs font-medium tabular-nums ${active ? 'text-white' : 'text-slate-500'} w-9 text-right">
+                ${active ? vol + '%' : 'Off'}
+              </span>
+            </div>
+            <input type="range" min="0" max="100" value="${vol}" data-sound-slider="${s.id}"
+                   aria-label="${s.name} volume"
+                   class="aura-slider" />
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+
+      el.soundsGrid.querySelectorAll('[data-toggle-sound]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.toggleSound;
+          const current = state.layers[id] || 0;
+          setSoundLayer(id, current > 0 ? 0 : 52, true);
+        });
+      });
+
+      el.soundsGrid.querySelectorAll('[data-sound-slider]').forEach((slider) => {
+        slider.addEventListener('input', (e) => {
+          const id = slider.dataset.soundSlider;
+          const nextVol = parseInt(e.target.value, 10) || 0;
+          setSoundLayer(id, nextVol, false);
+        });
+      });
+    }
+
+    function setSoundLayer(id, nextVol, fullRerender) {
+      state.layers[id] = nextVol;
+      state.activePresetId = null;
+      state.activeSceneName = 'Custom Blend';
+      engine.setLayerVolume(id, nextVol);
+      if (nextVol > 0 && !state.isPlaying) {
+        togglePlay(true);
+      }
+
+      if (fullRerender) {
+        renderSounds();
+        renderPresets();
+      } else {
+        const card = el.soundsGrid.querySelector(`[data-sound-card="${id}"]`);
+        const readout = el.soundsGrid.querySelector(`[data-vol-readout="${id}"]`);
+        if (card) card.classList.toggle('is-active', nextVol > 0);
+        if (readout) {
+          readout.textContent = nextVol > 0 ? `${nextVol}%` : 'Off';
+          readout.classList.toggle('text-white', nextVol > 0);
+          readout.classList.toggle('text-slate-500', nextVol === 0);
+        }
+        renderPresets();
+      }
+      updateActiveSummary();
+    }
+
+    function renderRituals() {
+      const doneSet = new Set(state.completedRituals);
+      el.ritualsGrid.innerHTML = DEFAULT_RITUALS.map((r) => {
+        const done = doneSet.has(r.id);
+        return `
+          <button type="button" data-ritual="${r.id}"
+                  class="btn-bounce glass-card ${done ? 'is-active' : ''} rounded-2xl p-3 flex flex-col items-start gap-2 text-left cursor-pointer">
+            <div class="w-full flex items-center justify-between">
+              <i data-lucide="${r.icon}" class="w-4 h-4 ${done ? 'text-white' : 'text-slate-300'}"></i>
+              <span class="w-5 h-5 rounded-full flex items-center justify-center ${done ? 'bg-emerald-400/25 text-emerald-300 border border-emerald-400/40' : 'bg-white/5 text-slate-500 border border-white/10'}">
+                <i data-lucide="check" class="w-3 h-3"></i>
+              </span>
+            </div>
+            <span class="text-xs font-medium ${done ? 'text-white' : 'text-slate-300'} leading-tight">${r.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      el.ritualProgressLabel.textContent = `${state.completedRituals.length} / ${DEFAULT_RITUALS.length} done`;
+      const mins = Math.floor(state.listenedSeconds / 60);
+      el.totalMinutesLabel.textContent = `${mins} min listened`;
+      el.streakBadgeText.textContent = `${mins} min · ${state.completedRituals.length}/4`;
+
+      if (window.lucide) lucide.createIcons();
+
+      el.ritualsGrid.querySelectorAll('[data-ritual]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.ritual;
+          const ritual = DEFAULT_RITUALS.find((x) => x.id === id);
+          if (!ritual) return;
+          const idx = state.completedRituals.indexOf(id);
+          if (idx >= 0) {
+            state.completedRituals.splice(idx, 1);
+          } else {
+            state.completedRituals.push(id);
+            showToast(`Completed "${ritual.label}"`);
+          }
+          persistState();
+          renderRituals();
+        });
+      });
+    }
+
+    function renderSavedMixes() {
+      el.savedCountBadge.textContent = String(state.savedMixes.length);
+      if (state.savedMixes.length === 0) {
+        el.savedMixesList.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-4 text-center text-xs text-slate-400">
+            Sculpt a blend in the mixer and click <span class="text-slate-200 font-medium">Save Mix</span> to pin it here.
+          </div>
+        `;
+        return;
+      }
+
+      el.savedMixesList.innerHTML = state.savedMixes.map((mix) => {
+        const count = Object.values(mix.layers).filter((v) => v > 0).length;
+        return `
+          <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <button type="button" data-load-mix="${mix.id}" class="flex-1 text-left min-w-0 cursor-pointer">
+              <div class="text-xs font-semibold text-white truncate">${mix.name}</div>
+              <div class="text-[11px] text-slate-400">${MODES[mix.mode]?.name || 'Custom'} · ${count} layers</div>
+            </button>
+            <button type="button" data-del-mix="${mix.id}" aria-label="Delete saved mix"
+                    class="btn-bounce p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+
+      el.savedMixesList.querySelectorAll('[data-load-mix]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mix = state.savedMixes.find((m) => m.id === btn.dataset.loadMix);
+          if (!mix) return;
+          state.mode = mix.mode || 'work';
+          applyModeTheme(state.mode);
+          state.activePresetId = null;
+          state.activeSceneName = mix.name;
+          state.layers = { ...mix.layers };
+          engine.syncAllLayers(state.layers);
+          if (!state.isPlaying) togglePlay(true);
+          renderPresets();
+          renderSounds();
+          updateActiveSummary();
+          showToast(`Playing "${mix.name}"`);
+        });
+      });
+
+      el.savedMixesList.querySelectorAll('[data-del-mix]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.savedMixes = state.savedMixes.filter((m) => m.id !== btn.dataset.delMix);
+          persistState();
+          renderSavedMixes();
+          showToast('Removed saved mix');
+        });
+      });
+    }
+
+    // =========================================================
+    // 7. PLAYBACK, TIMER & BREATH PACER
+    // =========================================================
+    function formatTime(totalSecs) {
+      if (state.timerMinutes === 0) return '∞';
+      const m = Math.floor(totalSecs / 60);
+      const s = totalSecs % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      el.timerDisplay.textContent = formatTime(state.timerSecondsLeft);
+      if (state.timerMinutes === 0) {
+        el.timerProgressBar.style.width = state.isPlaying ? '100%' : '0%';
+      } else {
+        const total = state.timerMinutes * 60;
+        const pct = total > 0 ? Math.min(100, Math.max(0, ((total - state.timerSecondsLeft) / total) * 100)) : 0;
+        el.timerProgressBar.style.width = `${pct}%`;
+      }
+    }
+
+    function setTimerMinutes(mins) {
+      state.timerMinutes = mins;
+      state.timerSecondsLeft = mins * 60;
+      document.querySelectorAll('.timer-pill').forEach((btn) => {
+        const active = parseInt(btn.dataset.mins, 10) === mins;
+        btn.className = active
+          ? 'timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/15 text-white border border-white/20'
+          : 'timer-pill btn-bounce py-1.5 rounded-xl text-xs font-medium bg-white/5 text-slate-300 hover:bg-white/10';
+      });
+      updateTimerUI();
+    }
+
+    function startTimerLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!state.isPlaying) return;
+        state.listenedSeconds += 1;
+        if (state.listenedSeconds % 15 === 0) {
+          persistState();
+          renderRituals();
+        }
+        if (state.timerMinutes > 0) {
+          if (state.timerSecondsLeft > 0) {
+            state.timerSecondsLeft -= 1;
+            updateTimerUI();
+          } else {
+            togglePlay(false);
+            state.timerSecondsLeft = state.timerMinutes * 60;
+            updateTimerUI();
+            const matchingRitual = DEFAULT_RITUALS.find((r) => r.mode === state.mode);
+            if (matchingRitual && !state.completedRituals.includes(matchingRitual.id)) {
+              state.completedRituals.push(matchingRitual.id);
+              persistState();
+              renderRituals();
+            }
+            showToast('Session complete — gently faded out');
+          }
+        }
+      }, 1000);
+    }
+
+    async function togglePlay(forcePlay) {
+      const next = typeof forcePlay === 'boolean' ? forcePlay : !state.isPlaying;
+      const hasAnyLayer = Object.values(state.layers).some((v) => v > 0);
+      if (next && !hasAnyLayer) {
+        const fallback = MODES[state.mode].presets[0];
+        state.layers = { ...fallback.layers };
+        state.activePresetId = fallback.id;
+        state.activeSceneName = fallback.name;
+        renderPresets();
+        renderSounds();
+      }
+
+      state.isPlaying = next;
+      if (next) {
+        await engine.start(state.layers);
+        startTimerLoop();
+        if (visualizerCtrl) visualizerCtrl.start();
+      } else {
+        engine.pause();
+        if (timerInterval) clearInterval(timerInterval);
+        if (visualizerCtrl) visualizerCtrl.stop();
+      }
+      updateActiveSummary();
+      updateTimerUI();
+    }
+
+    function startBreathPacer() {
+      if (breathInterval) clearInterval(breathInterval);
+      if (!state.breathEnabled) {
+        el.breathHalo.classList.add('hidden');
+        el.breathCueBar.classList.add('hidden');
+        return;
+      }
+
+      el.breathHalo.classList.remove('hidden');
+      el.breathCueBar.classList.remove('hidden');
+
+      const cfg = MODES[state.mode].breath;
+      const phases = [
+        { name: 'Inhale', secs: cfg.inhale, scale: 1.16, opacity: 0.8 },
+        { name: 'Hold',   secs: cfg.hold,   scale: 1.16, opacity: 0.6 },
+        { name: 'Exhale', secs: cfg.exhale, scale: 0.88, opacity: 0.3 }
+      ];
+
+      let phaseIdx = 0;
+      let secLeft = phases[0].secs;
+
+      const applyPhase = () => {
+        const p = phases[phaseIdx];
+        el.breathPhaseLabel.textContent = `${p.name} · ${secLeft}s`;
+        el.breathHalo.style.transitionDuration = `${p.secs}s`;
+        el.breathHalo.style.transform = `scale(${p.scale})`;
+        el.breathHalo.style.opacity = String(p.opacity);
+      };
+
+      applyPhase();
+      breathInterval = setInterval(() => {
+        secLeft -= 1;
+        if (secLeft <= 0) {
+          phaseIdx = (phaseIdx + 1) % phases.length;
+          secLeft = phases[phaseIdx].secs;
+          applyPhase();
+        } else {
+          el.breathPhaseLabel.textContent = `${phases[phaseIdx].name} · ${secLeft}s`;
+        }
+      }, 1000);
+    }
+
+    // =========================================================
+    // 8. GPU-CONSCIOUS CANVAS VISUALIZER
+    //    - DPR capped at 1.5 (saves VRAM on Retina/4K)
+    //    - Pauses RAF completely when idle or tab is hidden
+    //    - Throttled to 30fps (20fps in Eco Mode)
+    // =========================================================
+    function initVisualizer() {
+      const canvas = el.canvas;
+      const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+      let t = 0;
+      let rafId = null;
+      let lastFrame = 0;
+      const points = 56;
+      const cosTable = new Float32Array(points + 1);
+      const sinTable = new Float32Array(points + 1);
+      const angleTable = new Float32Array(points + 1);
+      for (let i = 0; i <= points; i++) {
+        const angle = (i / points) * Math.PI * 2;
+        angleTable[i] = angle;
+        cosTable[i] = Math.cos(angle);
+        sinTable[i] = Math.sin(angle);
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const targetW = Math.max(1, Math.floor(rect.width * dpr));
+        const targetH = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawFrame(false);
+      }
+
+      function drawFrame(active) {
+        const w = canvas.clientWidth || 220;
+        const h = canvas.clientHeight || 220;
+        const cx = w / 2;
+        const cy = h / 2;
+        ctx.clearRect(0, 0, w, h);
+
+        const energy = active ? engine.getEnergy() : 0;
+        const modeColors = MODES[state.mode].colors;
+        if (active) t += 0.032 + energy * 0.05;
+
+        for (let ring = 0; ring < 3; ring++) {
+          const baseR = (Math.min(w, h) * 0.30) + ring * 13 + (active ? energy * 20 : 0);
+          ctx.beginPath();
+          const freq = 3 + ring;
+          const phase = t * (1.1 + ring * 0.35);
+          const amp = active ? (3.5 + energy * 15) : 0;
+          for (let i = 0; i <= points; i++) {
+            const wave = active ? Math.sin(angleTable[i] * freq + phase) * amp : 0;
+            const r = baseR + wave;
+            const x = cx + cosTable[i] * r;
+            const y = cy + sinTable[i] * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = ring === 0 ? modeColors.a2 : ring === 1 ? modeColors.a1 : modeColors.a3;
+          ctx.globalAlpha = active ? (0.48 - ring * 0.12) : (0.20 - ring * 0.04);
+          ctx.lineWidth = ring === 0 ? 2 : 1.2;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(now) {
+        if (!state.isPlaying || document.hidden) {
+          rafId = null;
+          return;
+        }
+        const frameInterval = state.ecoMode ? 50 : 33; // 20fps Eco / 30fps Balanced
+        if (now - lastFrame >= frameInterval) {
+          lastFrame = now;
+          drawFrame(true);
+        }
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function start() {
+        if (!rafId && state.isPlaying && !document.hidden) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function stop() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        drawFrame(false);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        } else if (state.isPlaying) {
+          start();
+        }
+      });
+
+      resize();
+      window.addEventListener('resize', resize);
+      return { start, stop, drawOnce: () => drawFrame(state.isPlaying) };
+    }
+
+    // =========================================================
+    // 9. EVENT LISTENERS & KEYBOARD SHORTCUTS
+    // =========================================================
+    function switchMode(modeKey) {
+      if (!MODES[modeKey]) return;
+      state.mode = modeKey;
+      const defaultPreset = MODES[modeKey].presets[0];
+      state.activePresetId = defaultPreset.id;
+      state.activeSceneName = defaultPreset.name;
+      state.layers = { ...defaultPreset.layers };
+
+      applyModeTheme(modeKey);
+      setTimerMinutes(MODES[modeKey].defaultTimer);
+      engine.syncAllLayers(state.layers);
+      renderPresets();
+      renderSounds();
+      updateActiveSummary();
+      if (state.breathEnabled) startBreathPacer();
+    }
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.timer-pill').forEach((btn) => {
+      btn.addEventListener('click', () => setTimerMinutes(parseInt(btn.dataset.mins, 10)));
+    });
+
+    document.querySelectorAll('.cat-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.categoryFilter = btn.dataset.cat;
+        document.querySelectorAll('.cat-pill').forEach((b) => {
+          const active = b.dataset.cat === state.categoryFilter;
+          b.className = active
+            ? 'cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium bg-white/15 text-white'
+            : 'cat-pill btn-bounce px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white';
+        });
+        renderSounds();
+      });
+    });
+
+    el.masterPlayBtn.addEventListener('click', () => togglePlay());
+
+    el.masterVolume.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 0;
+      state.masterVolume = val;
+      el.masterVolLabel.textContent = `${val}%`;
+      if (val > 0 && state.muted) {
+        state.muted = false;
+        el.muteIcon.setAttribute('data-lucide', 'volume-2');
+        if (window.lucide) lucide.createIcons();
+      }
+      engine.setMasterVolume(val);
+    });
+
+    el.muteBtn.addEventListener('click', () => {
+      state.muted = !state.muted;
+      engine.setMuted(state.muted);
+      el.muteIcon.setAttribute('data-lucide', state.muted ? 'volume-x' : 'volume-2');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    el.resetMixBtn.addEventListener('click', () => {
+      const def = MODES[state.mode].presets[0];
+      state.activePresetId = def.id;
+      state.activeSceneName = def.name;
+      state.layers = { ...def.layers };
+      engine.syncAllLayers(state.layers);
+      renderPresets();
+      renderSounds();
+      updateActiveSummary();
+      showToast(`Reset to "${def.name}"`);
+    });
+
+    el.shuffleMixBtn.addEventListener('click', () => {
+      const shuffled = [...SOUNDS].sort(() => Math.random() - 0.5).slice(0, 3);
+      const nextLayers = {};
+      shuffled.forEach((s) => { nextLayers[s.id] = Math.floor(28 + Math.random() * 44); });
+      state.layers = nextLayers;
+      state.activePresetId = null;
+      state.activeSceneName = 'Serendipity Mix';
+      engine.syncAllLayers(state.layers);
+      if (!state.isPlaying) togglePlay(true);
+      renderPresets();
+      renderSounds();
+      updateActiveSummary();
+      showToast('Created a fresh acoustic blend');
+    });
+
+    el.breathToggleBtn.addEventListener('click', () => {
+      state.breathEnabled = !state.breathEnabled;
+      el.breathToggleBtn.setAttribute('aria-pressed', String(state.breathEnabled));
+      el.breathToggleBtn.classList.toggle('is-active', state.breathEnabled);
+      startBreathPacer();
+      showToast(state.breathEnabled ? 'Guided breath pacer on' : 'Guided breath pacer off');
+    });
+
+    el.ecoToggleBtn.addEventListener('click', () => {
+      state.ecoMode = !state.ecoMode;
+      persistState();
+      applyEcoMode();
+      showToast(state.ecoMode ? 'Eco GPU mode on (minimal VRAM)' : 'Balanced glass mode on');
+    });
+
+    el.zenToggleBtn.addEventListener('click', () => {
+      state.zenMode = !state.zenMode;
+      document.body.classList.toggle('zen-mode', state.zenMode);
+      el.zenToggleBtn.setAttribute('aria-pressed', String(state.zenMode));
+      el.zenToggleBtn.classList.toggle('is-active', state.zenMode);
+      showToast(state.zenMode ? 'Zen Focus view on (press Z to exit)' : 'Full studio view restored');
+    });
+
+    el.openRitualsBtn.addEventListener('click', () => {
+      document.getElementById('daily-rituals').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    function openSaveModal() {
+      el.mixNameInput.value = '';
+      el.saveModal.classList.add('open');
+      setTimeout(() => el.mixNameInput.focus(), 100);
+    }
+    function closeSaveModal() {
+      el.saveModal.classList.remove('open');
+    }
+
+    el.openSaveModalBtn.addEventListener('click', openSaveModal);
+    el.closeSaveModalBtn.addEventListener('click', closeSaveModal);
+    el.cancelSaveBtn.addEventListener('click', closeSaveModal);
+    el.saveModal.addEventListener('click', (e) => {
+      if (e.target === el.saveModal) closeSaveModal();
+    });
+
+    el.confirmSaveBtn.addEventListener('click', () => {
+      const name = el.mixNameInput.value.trim() || `${MODES[state.mode].name} Mix ${state.savedMixes.length + 1}`;
+      const activeLayers = {};
+      Object.entries(state.layers).forEach(([k, v]) => { if (v > 0) activeLayers[k] = v; });
+      if (Object.keys(activeLayers).length === 0) {
+        showToast('Turn on at least one sound first');
+        return;
+      }
+      state.savedMixes.unshift({
+        id: 'mix-' + Date.now(),
+        name,
+        mode: state.mode,
+        layers: activeLayers
+      });
+      state.activeSceneName = name;
+      persistState();
+      renderSavedMixes();
+      updateActiveSummary();
+      closeSaveModal();
+      showToast(`Saved "${name}"`);
+    });
+
+    el.mixNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') el.confirmSaveBtn.click();
+      if (e.key === 'Escape') closeSaveModal();
+    });
+
+    // Desktop Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key === '1') switchMode('work');
+      else if (e.key === '2') switchMode('sleep');
+      else if (e.key === '3') switchMode('meditate');
+      else if (e.key === '4') switchMode('yoga');
+      else if (e.key === 'm' || e.key === 'M') el.muteBtn.click();
+      else if (e.key === 'z' || e.key === 'Z') el.zenToggleBtn.click();
+    });
+
+    // Boot
+    visualizerCtrl = initVisualizer();
+    applyEcoMode();
+    applyModeTheme(state.mode);
+    setTimerMinutes(MODES[state.mode].defaultTimer);
+    renderPresets();
+    renderSounds();
+    renderRituals();
+    renderSavedMixes();
+    updateActiveSummary();
+    updateTelemetry();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
